@@ -9,8 +9,9 @@ import {
   TableCellLayout,
   makeStyles,
   shorthands,
+  Button,
 } from "@fluentui/react-components";
-import { HardDrive24Regular, Search24Regular } from "@fluentui/react-icons";
+import { HardDrive24Regular, Search24Regular, Open20Regular } from "@fluentui/react-icons";
 import { DriverItem } from "../../../shared/types/driver.types";
 import { EmptyState } from "../../../shared/components/feedback/EmptyState";
 import { StatusBadge } from "../../../shared/components/data-display/StatusBadge";
@@ -21,6 +22,7 @@ interface DriversTableProps {
   drivers: DriverItem[];
   isFiltered: boolean;
   onClearFilters: () => void;
+  onSelectDriver?: (driver: DriverItem) => void;
 }
 
 const useStyles = makeStyles({
@@ -32,7 +34,7 @@ const useStyles = makeStyles({
     marginTop: "16px",
   },
   table: {
-    minWidth: "750px",
+    minWidth: "850px",
   },
   headerCell: {
     color: dpColors.textSecondary,
@@ -56,8 +58,18 @@ const useStyles = makeStyles({
   },
   row: {
     transition: "background-color 0.1s ease",
+    cursor: "pointer",
     ":hover": {
       backgroundColor: dpColors.surfaceCardHover,
+    },
+  },
+  viewBtn: {
+    color: dpColors.accentPrimary,
+    fontWeight: 600,
+    fontSize: "12px",
+    ":hover": {
+      color: dpColors.accentPrimaryHover,
+      backgroundColor: "rgba(0, 240, 255, 0.08)",
     },
   },
 });
@@ -66,6 +78,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
   drivers,
   isFiltered,
   onClearFilters,
+  onSelectDriver,
 }) => {
   const styles = useStyles();
   const { requestScan } = useScan();
@@ -87,9 +100,9 @@ export const DriversTable: React.FC<DriversTableProps> = ({
       <EmptyState
         icon={<HardDrive24Regular />}
         title="Todavía no se realizó un análisis de controladores"
-        description="La auditoría exhaustiva de versiones instaladas, fechas de compilación del paquete INF y firmas digitales Authenticode / WHQL se mostrará tras ejecutar el análisis."
+        description="La auditoría exhaustiva de versiones instaladas, fechas de compilación del paquete INF y firmas digitales se mostrará tras ejecutar el análisis nativo."
         technicalHint="Inspección de Driver Store y catálogo de Windows: SetupAPI / Win32"
-        actionLabel="Consultar estado de análisis"
+        actionLabel="Analizar mi PC"
         onAction={requestScan}
       />
     );
@@ -107,11 +120,23 @@ export const DriversTable: React.FC<DriversTableProps> = ({
             <TableHeaderCell className={styles.headerCell}>Proveedor</TableHeaderCell>
             <TableHeaderCell className={styles.headerCell}>Firma Digital</TableHeaderCell>
             <TableHeaderCell className={styles.headerCell}>Estado</TableHeaderCell>
+            <TableHeaderCell className={styles.headerCell}>Acción</TableHeaderCell>
           </TableRow>
         </TableHeader>
         <TableBody>
           {drivers.map((item) => (
-            <TableRow key={item.id} className={styles.row}>
+            <TableRow
+              key={item.id}
+              className={styles.row}
+              onClick={() => onSelectDriver?.(item)}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectDriver?.(item);
+                }
+              }}
+            >
               <TableCell className={styles.cell}>
                 <TableCellLayout>{item.deviceName}</TableCellLayout>
               </TableCell>
@@ -156,12 +181,27 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                       : item.status === "outdated"
                       ? "Actualización Disp."
                       : item.status === "missing"
-                      ? "Falta Driver"
+                      ? "Sin Controlador"
                       : item.status === "error"
                       ? "Error en Disp."
                       : "Pendiente"
                   }
                 />
+              </TableCell>
+              <TableCell className={styles.cell}>
+                <Button
+                  appearance="subtle"
+                  size="small"
+                  icon={<Open20Regular />}
+                  className={styles.viewBtn}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectDriver?.(item);
+                  }}
+                  aria-label={`Ver detalles de ${item.deviceName}`}
+                >
+                  Detalles
+                </Button>
               </TableCell>
             </TableRow>
           ))}

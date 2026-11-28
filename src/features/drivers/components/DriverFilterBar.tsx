@@ -72,12 +72,12 @@ export const DriverFilterBar: React.FC<DriverFilterBarProps> = ({
   const styles = useStyles();
 
   const statusOptions: Array<{ id: DriverStatus | "all"; label: string }> = [
-    { id: "all", label: "Todos los estados" },
+    { id: "all", label: "Todos" },
     { id: "ok", label: "Correctos" },
     { id: "outdated", label: "Desactualizados" },
-    { id: "missing", label: "Sin driver" },
+    { id: "missing", label: "Sin controlador" },
     { id: "error", label: "Con problemas" },
-    { id: "pending", label: "Pendientes" },
+    { id: "pending", label: "Pendientes de revisión" },
   ];
 
   return (

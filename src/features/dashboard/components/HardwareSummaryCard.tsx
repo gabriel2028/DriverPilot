@@ -9,6 +9,7 @@ interface HardwareSummaryCardProps {
   detectedName?: string;
   specs?: string[];
   statusNote?: string;
+  onClick?: () => void;
 }
 
 const useStyles = makeStyles({
@@ -21,10 +22,22 @@ const useStyles = makeStyles({
     flexDirection: "column",
     ...shorthands.gap("12px"),
     position: "relative",
-    transition: "border-color 0.2s, background-color 0.2s",
+    transition: "border-color 0.2s, background-color 0.2s, transform 0.1s ease",
+  },
+  clickableCard: {
+    cursor: "pointer",
     ":hover": {
       backgroundColor: dpColors.surfaceCardHover,
       ...shorthands.borderColor(dpColors.borderHover),
+      transform: "translateY(-1px)",
+    },
+    ":active": {
+      transform: "translateY(0)",
+    },
+    ":focus-visible": {
+      outlineWidth: "2px",
+      outlineStyle: "solid",
+      outlineColor: dpColors.accentPrimary,
     },
   },
   header: {
@@ -111,11 +124,25 @@ export const HardwareSummaryCard: React.FC<HardwareSummaryCardProps> = ({
   detectedName,
   specs,
   statusNote = "Pendiente de enumeración nativa",
+  onClick,
 }) => {
   const styles = useStyles();
 
+  const isClickable = Boolean(onClick);
+
   return (
-    <div className={styles.card}>
+    <div
+      className={`${styles.card} ${isClickable ? styles.clickableCard : ""}`}
+      onClick={onClick}
+      role={isClickable ? "button" : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (isClickable && onClick && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+    >
       <div className={styles.header}>
         <div className={styles.titleGroup}>
           <div className={styles.iconBox}>{icon}</div>

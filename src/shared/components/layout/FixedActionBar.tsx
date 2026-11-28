@@ -1,6 +1,6 @@
 import React from "react";
-import { makeStyles, shorthands, Button } from "@fluentui/react-components";
-import { Search20Filled, Info20Filled } from "@fluentui/react-icons";
+import { makeStyles, shorthands, Button, Spinner } from "@fluentui/react-components";
+import { Search20Filled, Info20Filled, CheckmarkCircle20Filled, Warning20Filled, ErrorCircle20Filled } from "@fluentui/react-icons";
 import { useScan } from "../../../app/providers/ScanContext";
 import { ConfirmDialog } from "../overlays/ConfirmDialog";
 import { dpColors } from "../../theme/tokens";
@@ -70,6 +70,10 @@ const useStyles = makeStyles({
       transform: "scale(0.98)",
     },
   },
+  scanButtonDisabled: {
+    opacity: 0.7,
+    cursor: "not-allowed",
+  },
   dialogNotice: {
     display: "flex",
     flexDirection: "column",
@@ -91,20 +95,54 @@ const useStyles = makeStyles({
 
 export const FixedActionBar: React.FC = () => {
   const styles = useStyles();
-  const { requestScan, isScanInfoDialogOpen, closeScanInfoDialog } = useScan();
+  const { scanState, requestScan, isScanInfoDialogOpen, closeScanInfoDialog } = useScan();
+
+  const isScanning = scanState.status === "scanning";
+  const isCompleted = scanState.status === "completed";
+  const isPartial = scanState.status === "partial";
+  const isError = scanState.status === "error";
+
+  let statusIcon = <Info20Filled />;
+  let titleText = "Listo para auditar hardware y controladores";
+  let subtitleText = "Análisis seguro bajo demanda • Sin instalaciones automáticas ni telemetría invasiva";
+  let buttonLabel = "Analizar mi PC";
+
+  if (isScanning) {
+    statusIcon = <Spinner size="tiny" />;
+    titleText = "Analizando hardware de Windows...";
+    subtitleText = scanState.stepMessage || "Consultando SetupAPI, CPUID y SMBIOS...";
+    buttonLabel = "Analizando...";
+  } else if (isCompleted) {
+    statusIcon = <CheckmarkCircle20Filled style={{ color: dpColors.statusSuccess }} />;
+    titleText = `Auditoría completada (${scanState.devicesAuditedCount} dispositivos detectados)`;
+    subtitleText = scanState.lastScanDate
+      ? `Último análisis: ${scanState.lastScanDate.toLocaleDateString()} a las ${scanState.lastScanDate.toLocaleTimeString()}`
+      : "Análisis finalizado exitosamente";
+    buttonLabel = "Volver a analizar";
+  } else if (isPartial) {
+    statusIcon = <Warning20Filled style={{ color: dpColors.statusWarning }} />;
+    titleText = `Auditoría completada con advertencias (${scanState.devicesAuditedCount} dispositivos)`;
+    subtitleText = scanState.lastScanDate
+      ? `Último análisis: ${scanState.lastScanDate.toLocaleTimeString()} (${scanState.partialErrors.length} fuentes con advertencia)`
+      : scanState.stepMessage || "Completado parcialmente";
+    buttonLabel = "Volver a analizar";
+  } else if (isError) {
+    statusIcon = <ErrorCircle20Filled style={{ color: dpColors.statusError }} />;
+    titleText = "Fallo durante la detección de hardware";
+    subtitleText = scanState.errorMessage || "No se pudo consultar la API de Windows.";
+    buttonLabel = "Reintentar análisis";
+  }
 
   return (
     <>
       <footer className={styles.bar} role="region" aria-label="Barra de acciones del sistema">
         <div className={styles.leftGroup}>
           <div className={styles.statusIconWrapper} aria-hidden="true">
-            <Info20Filled />
+            {statusIcon}
           </div>
           <div className={styles.statusTextGroup}>
-            <span className={styles.statusTitle}>Listo para auditar hardware y controladores</span>
-            <span className={styles.statusSubtitle}>
-              Análisis seguro bajo demanda • Sin instalaciones automáticas ni telemetría invasiva
-            </span>
+            <span className={styles.statusTitle}>{titleText}</span>
+            <span className={styles.statusSubtitle}>{subtitleText}</span>
           </div>
         </div>
 
@@ -112,12 +150,13 @@ export const FixedActionBar: React.FC = () => {
           <Button
             appearance="primary"
             size="large"
-            className={styles.scanButton}
-            icon={<Search20Filled />}
+            className={`${styles.scanButton} ${isScanning ? styles.scanButtonDisabled : ""}`}
+            icon={isScanning ? <Spinner size="tiny" /> : <Search20Filled />}
             onClick={requestScan}
-            aria-label="Analizar mi PC"
+            disabled={isScanning}
+            aria-label={buttonLabel}
           >
-            Analizar mi PC
+            {buttonLabel}
           </Button>
         </div>
       </footer>
@@ -127,26 +166,18 @@ export const FixedActionBar: React.FC = () => {
         onOpenChange={(open) => {
           if (!open) closeScanInfoDialog();
         }}
-        title="Detección de Hardware — Estado de Integración"
+        title="Detección de Hardware"
         confirmLabel="Entendido"
         onConfirm={closeScanInfoDialog}
       >
         <div className={styles.dialogNotice}>
           <p>
-            El módulo de detección y enumeración de hardware (<strong>ScanHardware</strong> vía SetupAPI y Win32)
-            se encuentra actualmente en desarrollo en la capa nativa Rust de DriverPilot.
+            Detección real de hardware de Windows mediante APIs nativas de solo lectura
+            (SetupAPI, Configuration Manager, CPUID y SMBIOS).
           </p>
           <div className={styles.techPill}>
-            Backend: presentation::commands::scan_hardware (Pendiente de enlace)
+            Comando nativo: presentation::commands::scan_hardware
           </div>
-          <p>
-            Siguiendo los principios de <strong>honestidad técnica y transparencia radical</strong> de DriverPilot,
-            la aplicación no genera lecturas simuladas, no muestra métricas falsas ni ejecuta progreso ficticio.
-          </p>
-          <p>
-            Podés recorrer todas las secciones de la interfaz para explorar la estructura visual, tablas y paneles
-            diseñados para la visualización del inventario.
-          </p>
         </div>
       </ConfirmDialog>
     </>

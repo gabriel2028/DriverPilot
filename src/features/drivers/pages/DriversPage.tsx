@@ -1,8 +1,12 @@
 import React, { useState, useMemo } from "react";
 import { makeStyles, shorthands } from "@fluentui/react-components";
-import { DriverItem, DriverStatus } from "../../../shared/types/driver.types";
+import { DriverItem, DriverStatus, DigitalSignatureStatus } from "../../../shared/types/driver.types";
+import { HardwareDevice } from "../../../shared/types/hardware.types";
 import { DriverFilterBar } from "../components/DriverFilterBar";
 import { DriversTable } from "../components/DriversTable";
+import { HardwareDetailDrawer } from "../../hardware/components/HardwareDetailDrawer";
+import { useScan } from "../../../app/providers/ScanContext";
+import { useNavigation } from "../../../app/navigation/navigationContext";
 
 const useStyles = makeStyles({
   container: {
@@ -13,18 +17,53 @@ const useStyles = makeStyles({
   },
 });
 
+function mapDeviceToDriverItem(device: HardwareDevice): DriverItem {
+  let status: DriverStatus = "ok";
+  if (device.pnpStatus === "ok") {
+    status = "ok";
+  } else if (device.pnpStatus === "driver_not_installed" || device.pnpStatus === "not_configured") {
+    status = "missing";
+  } else if (device.pnpStatus === "disabled") {
+    status = "pending";
+  } else if (device.pnpStatus === "driver_failed_start" || device.pnpStatus === "failed_post_start") {
+    status = "error";
+  } else {
+    status = "error";
+  }
+
+  const signature: DigitalSignatureStatus = device.isVerifiedBySystem ? "whql" : "vendor";
+
+  return {
+    id: device.id,
+    deviceName: device.name,
+    category: device.category,
+    manufacturer: device.manufacturer || "Desconocido",
+    installedVersion: device.driverVersion || "No reportada",
+    installedDate: device.driverDate || "No reportada",
+    provider: device.driverProvider || device.manufacturer || "Estándar de Windows",
+    signature,
+    status,
+    hardwareId: device.hardwareIds[0],
+    deviceInstancePath: device.deviceInstanceId,
+  };
+}
+
 export const DriversPage: React.FC = () => {
   const styles = useStyles();
+  const { scanState } = useScan();
+  const { driverStatusFilter, setDriverStatusFilter } = useNavigation();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState<DriverStatus | "all">("all");
+  const [selectedDevice, setSelectedDevice] = useState<HardwareDevice | null>(null);
 
-  // Honestidad técnica: lista vacía real pre-escaneo nativo.
-  const drivers: DriverItem[] = useMemo(() => [], []);
+  // Mapeamos los dispositivos reales detectados por el motor nativo de Windows
+  const drivers: DriverItem[] = useMemo(() => {
+    return scanState.devices.map(mapDeviceToDriverItem);
+  }, [scanState.devices]);
 
   const filteredDrivers = useMemo(() => {
     return drivers.filter((driver) => {
-      if (selectedStatus !== "all" && driver.status !== selectedStatus) {
+      if (driverStatusFilter !== "all" && driver.status !== driverStatusFilter) {
         return false;
       }
       if (searchQuery.trim() !== "") {
@@ -36,13 +75,20 @@ export const DriversPage: React.FC = () => {
       }
       return true;
     });
-  }, [drivers, selectedStatus, searchQuery]);
+  }, [drivers, driverStatusFilter, searchQuery]);
 
-  const isFiltered = searchQuery.trim() !== "" || selectedStatus !== "all";
+  const isFiltered = searchQuery.trim() !== "" || driverStatusFilter !== "all";
 
   const clearFilters = () => {
     setSearchQuery("");
-    setSelectedStatus("all");
+    setDriverStatusFilter("all");
+  };
+
+  const handleSelectDriver = (driverItem: DriverItem) => {
+    const matchedDevice = scanState.devices.find((d) => d.id === driverItem.id);
+    if (matchedDevice) {
+      setSelectedDevice(matchedDevice);
+    }
   };
 
   return (
@@ -50,8 +96,8 @@ export const DriversPage: React.FC = () => {
       <DriverFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        selectedStatus={selectedStatus}
-        onStatusChange={setSelectedStatus}
+        selectedStatus={driverStatusFilter}
+        onStatusChange={setDriverStatusFilter}
         totalCount={filteredDrivers.length}
       />
 
@@ -59,6 +105,12 @@ export const DriversPage: React.FC = () => {
         drivers={filteredDrivers}
         isFiltered={isFiltered}
         onClearFilters={clearFilters}
+        onSelectDriver={handleSelectDriver}
+      />
+
+      <HardwareDetailDrawer
+        device={selectedDevice}
+        onClose={() => setSelectedDevice(null)}
       />
     </div>
   );
