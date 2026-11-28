@@ -9,6 +9,8 @@ pub enum DomainError {
     ValidationError(String),
     /// Error interno u operacional dentro del dominio
     InternalError(String),
+    /// Error de entrada/salida del sistema de archivos
+    IoError(String),
 }
 
 impl fmt::Display for DomainError {
@@ -16,6 +18,7 @@ impl fmt::Display for DomainError {
         match self {
             DomainError::ValidationError(msg) => write!(f, "Validation error: {}", msg),
             DomainError::InternalError(msg) => write!(f, "Internal error: {}", msg),
+            DomainError::IoError(msg) => write!(f, "I/O error: {}", msg),
         }
     }
 }
