@@ -22,6 +22,22 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# Windows API bindings para detección de hardware nativa.
+# Solo se habilitan las features necesarias para SetupAPI, CfgMgr32 y kernel32.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = [
+    # SetupAPI — enumeración PnP
+    "Win32_Devices_DeviceAndDriverInstallation",
+    # Configuration Manager — estado de nodos
+    "Win32_Devices_Properties",
+    # SMBIOS via GetSystemFirmwareTable
+    "Win32_System_SystemInformation",
+    # GetLogicalProcessorInformationEx para topología de CPU
+    "Win32_System_SystemInformation",
+    # Tipos de cadena de Windows
+    "Win32_Foundation",
+] }
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

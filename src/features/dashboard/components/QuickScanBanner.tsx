@@ -1,6 +1,6 @@
 import React from "react";
-import { makeStyles, shorthands, Button } from "@fluentui/react-components";
-import { ShieldCheckmark20Filled, Search20Filled } from "@fluentui/react-icons";
+import { makeStyles, shorthands, Button, Spinner } from "@fluentui/react-components";
+import { ShieldCheckmark20Filled, Search20Filled, CheckmarkCircle20Filled, Warning20Filled } from "@fluentui/react-icons";
 import { useScan } from "../../../app/providers/ScanContext";
 import { dpColors } from "../../../shared/theme/tokens";
 
@@ -74,7 +74,10 @@ const useStyles = makeStyles({
 
 export const QuickScanBanner: React.FC = () => {
   const styles = useStyles();
-  const { requestScan } = useScan();
+  const { scanState, requestScan } = useScan();
+
+  const isScanned = scanState.lastScanDate !== null;
+  const isScanning = scanState.status === "scanning";
 
   return (
     <section className={styles.banner} aria-label="Bienvenida e información de auditoría">
@@ -85,12 +88,37 @@ export const QuickScanBanner: React.FC = () => {
             <ShieldCheckmark20Filled style={{ fontSize: 13 }} />
             Ingeniería de Precisión • Código Abierto
           </span>
+          {isScanned && (
+            <span
+              className={styles.statusBadge}
+              style={{
+                backgroundColor:
+                  scanState.status === "partial" ? "rgba(234, 179, 8, 0.15)" : "rgba(34, 197, 94, 0.15)",
+                color:
+                  scanState.status === "partial" ? dpColors.statusWarning : dpColors.statusSuccess,
+              }}
+            >
+              {scanState.status === "partial" ? (
+                <>
+                  <Warning20Filled style={{ fontSize: 13 }} /> Advertencias parciales
+                </>
+              ) : (
+                <>
+                  <CheckmarkCircle20Filled style={{ fontSize: 13 }} /> Hardware auditado
+                </>
+              )}
+            </span>
+          )}
         </div>
-        <h2 className={styles.title}>Auditoría de Hardware y Controladores para Windows</h2>
+        <h2 className={styles.title}>
+          {isScanned
+            ? `Inventario de Hardware: ${scanState.devicesAuditedCount} dispositivos detectados`
+            : "Auditoría de Hardware y Controladores para Windows"}
+        </h2>
         <p className={styles.description}>
-          DriverPilot ofrece inspección transparente y rigurosa sin bloatware ni telemetría invasiva.
-          Todavía no se ha generado un inventario local en esta sesión. Iniciá la auditoría desde la barra inferior
-          para conocer el estado de tus componentes cuando el backend nativo esté enlazado.
+          {isScanned
+            ? `Análisis ejecutado el ${scanState.lastScanDate?.toLocaleDateString()} a las ${scanState.lastScanDate?.toLocaleTimeString()} mediante APIs nativas de Windows (SetupAPI, CPUID, SMBIOS). Datos físicos de solo lectura.`
+            : "DriverPilot ofrece inspección transparente y rigurosa sin bloatware ni telemetría invasiva. Todavía no se ha generado un inventario local en esta sesión. Iniciá la auditoría para consultar los componentes físicos presentes en tu equipo."}
         </p>
       </div>
       <div>
@@ -98,10 +126,11 @@ export const QuickScanBanner: React.FC = () => {
           appearance="secondary"
           size="medium"
           className={styles.actionButton}
-          icon={<Search20Filled />}
+          icon={isScanning ? <Spinner size="tiny" /> : <Search20Filled />}
           onClick={requestScan}
+          disabled={isScanning}
         >
-          Consultar estado
+          {isScanning ? "Analizando..." : isScanned ? "Reanalizar" : "Analizar mi PC"}
         </Button>
       </div>
     </section>

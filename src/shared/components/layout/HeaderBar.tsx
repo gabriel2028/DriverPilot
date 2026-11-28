@@ -2,6 +2,7 @@ import React from "react";
 import { makeStyles, shorthands, Button, Tooltip } from "@fluentui/react-components";
 import { Settings20Regular, Desktop20Regular, Clock20Regular } from "@fluentui/react-icons";
 import { useNavigation } from "../../../app/navigation/navigationContext";
+import { useScan } from "../../../app/providers/ScanContext";
 import { NavigationSection } from "../../types/navigation.types";
 import { dpColors } from "../../theme/tokens";
 
@@ -68,8 +69,17 @@ const useStyles = makeStyles({
 export const HeaderBar: React.FC = () => {
   const styles = useStyles();
   const { activeSection, sections, setActiveSection } = useNavigation();
+  const { scanState } = useScan();
 
   const currentSection = sections.find((s: NavigationSection) => s.id === activeSection) || sections[0];
+
+  const scanDateLabel = scanState.lastScanDate
+    ? `Último análisis: ${scanState.lastScanDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    : "Último análisis: Ninguno";
+
+  const scanDateTitle = scanState.lastScanDate
+    ? `Análisis ejecutado el ${scanState.lastScanDate.toLocaleDateString()} a las ${scanState.lastScanDate.toLocaleTimeString()}`
+    : "Sin auditoría de hardware previa en esta sesión";
 
   return (
     <header className={styles.header}>
@@ -86,11 +96,11 @@ export const HeaderBar: React.FC = () => {
           <span>PC Local</span>
         </div>
 
-        <div className={styles.systemPill} title="Sin auditoría de hardware previa en esta sesión">
+        <div className={styles.systemPill} title={scanDateTitle}>
           <span className={styles.icon}>
             <Clock20Regular />
           </span>
-          <span>Último análisis: Ninguno</span>
+          <span>{scanDateLabel}</span>
         </div>
 
         <Tooltip content="Ir a Configuración" relationship="label">
