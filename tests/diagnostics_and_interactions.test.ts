@@ -20,6 +20,7 @@ import {
   getVendorSupport,
   getDiagnosticReport,
 } from "../src/shared/utils/vendorSupport.ts";
+import { isAllowedExternalUrl, openExternalUrl } from "../src/services/externalLinks.ts";
 
 function createMockDevice(overrides: Partial<HardwareDevice> = {}): HardwareDevice {
   return {
@@ -322,8 +323,8 @@ console.log("=== INICIANDO PRUEBAS DE DIAGNÓSTICO Y ACCIONES INTERACTIVAS ===")
     hardwareIds: ["PCI\\VEN_9999&DEV_8888"],
   });
   const unknownVendor = getVendorSupport(unknownDev);
-  assert.equal(unknownVendor.supportType, "database_lookup");
-  assert.ok(unknownVendor.supportUrl.includes("devicehunt.com"));
+  assert.equal(unknownVendor.supportType, "unavailable");
+  assert.equal(unknownVendor.supportUrl, undefined);
 
   // 9h. Confirmación estricta: NINGUNA URL o texto hace referencia a Windows Update
   const allVendorUrls = [
@@ -334,7 +335,7 @@ console.log("=== INICIANDO PRUEBAS DE DIAGNÓSTICO Y ACCIONES INTERACTIVAS ===")
     asusVendor.supportUrl,
     kingstonVendor.supportUrl,
     unknownVendor.supportUrl,
-  ];
+  ].filter((url): url is string => Boolean(url));
 
   for (const url of allVendorUrls) {
     assert.ok(
@@ -369,3 +370,22 @@ console.log("=== INICIANDO PRUEBAS DE DIAGNÓSTICO Y ACCIONES INTERACTIVAS ===")
 }
 
 console.log("=== TODAS LAS 9 PRUEBAS OBLIGATORIAS PASARON SATISFACTORIAMENTE ===");
+
+// ── Test 10: los enlaces externos pasan por HTTPS y lista permitida ──
+{
+  assert.equal(isAllowedExternalUrl("https://support.microsoft.com/windows"), true);
+  assert.equal(isAllowedExternalUrl("https://www.nvidia.com/Download"), true);
+  assert.equal(isAllowedExternalUrl("http://nvidia.com"), false);
+  assert.equal(isAllowedExternalUrl("https://nvidia.com.attacker.example"), false);
+  assert.equal(isAllowedExternalUrl("javascript:alert(1)"), false);
+  assert.equal(isAllowedExternalUrl("not a URL"), false);
+
+  let opened = "";
+  await openExternalUrl("https://www.asus.com/support/", async (url) => { opened = url; });
+  assert.equal(opened, "https://www.asus.com/support/");
+  await assert.rejects(
+    openExternalUrl("https://example.com", async () => { throw new Error("must not open"); }),
+    /dominio oficial permitido/,
+  );
+  console.log("✓ Test 10: validación y despacho seguro de enlaces oficiales");
+}

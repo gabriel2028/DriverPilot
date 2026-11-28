@@ -5,7 +5,6 @@ import {
   Warning20Filled,
   Open20Regular,
   Copy20Regular,
-  Search20Regular,
   Checkmark20Regular,
   Info20Regular,
 } from "@fluentui/react-icons";
@@ -22,6 +21,7 @@ import {
   getDiagnosticReport,
 } from "../../../shared/utils/vendorSupport";
 import { dpColors } from "../../../shared/theme/tokens";
+import { openExternalUrl } from "../../../services/externalLinks";
 
 interface HardwareDetailDrawerProps {
   device: HardwareDevice | null;
@@ -226,6 +226,8 @@ export const HardwareDetailDrawer: React.FC<HardwareDetailDrawerProps> = ({
 }) => {
   const styles = useStyles();
   const [copiedHwIds, setCopiedHwIds] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   if (!device) return null;
 
@@ -234,16 +236,36 @@ export const HardwareDetailDrawer: React.FC<HardwareDetailDrawerProps> = ({
   const vendor = getVendorSupport(device);
   const diag = getDiagnosticReport(device);
 
-  const openUrl = (url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer");
+  const openUrl = async (url?: string) => {
+    if (!url) {
+      setActionMessage("No hay una fuente oficial identificada para este fabricante.");
+      return;
+    }
+    setActionBusy(true);
+    setActionMessage(null);
+    try {
+      await openExternalUrl(url);
+      setActionMessage("Se abrió el enlace oficial en el navegador predeterminado.");
+    } catch (error) {
+      setActionMessage(`No se pudo abrir el enlace: ${String(error)}`);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
-  const copyHardwareIds = () => {
-    if (device.hardwareIds && device.hardwareIds.length > 0) {
-      navigator.clipboard.writeText(device.hardwareIds.join("\n")).then(() => {
+  const copyHardwareIds = async () => {
+    const ids = [...(device.hardwareIds || []), ...(device.compatibleIds || [])];
+    if (ids.length > 0) {
+      try {
+        await navigator.clipboard.writeText(ids.join("\n"));
         setCopiedHwIds(true);
+        setActionMessage("Hardware IDs y Compatible IDs copiados.");
         setTimeout(() => setCopiedHwIds(false), 2000);
-      });
+      } catch (error) {
+        setActionMessage(`No se pudieron copiar los identificadores: ${String(error)}`);
+      }
+    } else {
+      setActionMessage("Este dispositivo no informa identificadores para copiar.");
     }
   };
 
@@ -503,17 +525,13 @@ export const HardwareDetailDrawer: React.FC<HardwareDetailDrawerProps> = ({
         {/* Acciones para Sin Controlador (Código 1 o 28) */}
         {(pnpStatus === "driver_not_installed" || pnpStatus === "not_configured") && (
           <>
-            <button className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} onClick={copyHardwareIds}>
+            <button disabled={actionBusy} className={`${styles.actionBtn} ${styles.actionBtnPrimary}`} onClick={copyHardwareIds}>
               {copiedHwIds ? <Checkmark20Regular style={{ color: dpColors.statusSuccess }} /> : <Copy20Regular />}
               {copiedHwIds ? "¡Hardware IDs copiados al portapapeles!" : "Copiar todos los Hardware IDs"}
             </button>
-            <button className={styles.actionBtn} onClick={() => openUrl(vendor.supportUrl)}>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={() => void openUrl(vendor.supportUrl)}>
               <Open20Regular />
               Consultar soporte oficial de {vendor.vendorName}
-            </button>
-            <button className={styles.actionBtn} onClick={() => openUrl(`https://devicehunt.com/search/type/pci/vendor/any/device/any?q=${encodeURIComponent(device.hardwareIds[0] || device.name)}`)}>
-              <Search20Regular />
-              Buscar Hardware ID en base de datos PCI/USB (DeviceHunt)
             </button>
           </>
         )}
@@ -523,12 +541,13 @@ export const HardwareDetailDrawer: React.FC<HardwareDetailDrawerProps> = ({
           <>
             <button
               className={styles.actionBtn}
-              onClick={() => openUrl("https://support.microsoft.com/windows/open-device-manager-a7f2db46-faaf-24f0-8b7b-9e4a6032fc8c")}
+              disabled={actionBusy}
+              onClick={() => void openUrl("https://support.microsoft.com/windows/open-device-manager-a7f2db46-faaf-24f0-8b7b-9e4a6032fc8c")}
             >
               <Open20Regular />
               Cómo habilitar en Administrador de dispositivos (Guía oficial Microsoft)
             </button>
-            <button className={styles.actionBtn} onClick={() => openUrl(vendor.supportUrl)}>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={() => void openUrl(vendor.supportUrl)}>
               <Info20Regular />
               Consultar documentación oficial de {vendor.vendorName}
             </button>
@@ -540,16 +559,17 @@ export const HardwareDetailDrawer: React.FC<HardwareDetailDrawerProps> = ({
           <>
             <button
               className={styles.actionBtn}
-              onClick={() => openUrl(`https://support.microsoft.com/search/results?query=error+code+${device.errorCode}+device+manager`)}
+              disabled={actionBusy}
+              onClick={() => void openUrl(`https://support.microsoft.com/search/results?query=error+code+${device.errorCode}+device+manager`)}
             >
               <Open20Regular />
               Consultar solución técnica oficial de Microsoft para Código {device.errorCode}
             </button>
-            <button className={styles.actionBtn} onClick={() => openUrl(vendor.supportUrl)}>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={() => void openUrl(vendor.supportUrl)}>
               <Open20Regular />
               Consultar soporte del fabricante ({vendor.vendorName})
             </button>
-            <button className={styles.actionBtn} onClick={copyHardwareIds}>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={copyHardwareIds}>
               {copiedHwIds ? <Checkmark20Regular style={{ color: dpColors.statusSuccess }} /> : <Copy20Regular />}
               Copiar Hardware IDs para soporte técnico
             </button>
@@ -559,23 +579,38 @@ export const HardwareDetailDrawer: React.FC<HardwareDetailDrawerProps> = ({
         {/* Acciones para Funcionando Correctamente (Código 0 / OK) */}
         {pnpStatus === "ok" && (
           <>
-            <button className={styles.actionBtn} onClick={() => openUrl(vendor.supportUrl)}>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={() => void openUrl(vendor.supportUrl)}>
               <Open20Regular />
               Consultar portal oficial de {vendor.vendorName}
             </button>
             <button
               className={styles.actionBtn}
-              onClick={() => openUrl("https://support.microsoft.com/windows/open-device-manager-a7f2db46-faaf-24f0-8b7b-9e4a6032fc8c")}
+              disabled={actionBusy}
+              onClick={() => void openUrl("https://support.microsoft.com/windows/open-device-manager-a7f2db46-faaf-24f0-8b7b-9e4a6032fc8c")}
             >
               <Open20Regular />
               Documentación del Administrador de dispositivos de Windows
             </button>
-            <button className={styles.actionBtn} onClick={copyHardwareIds}>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={copyHardwareIds}>
               {copiedHwIds ? <Checkmark20Regular style={{ color: dpColors.statusSuccess }} /> : <Copy20Regular />}
               {copiedHwIds ? "¡Hardware IDs copiados!" : "Copiar Hardware IDs del componente"}
             </button>
           </>
         )}
+        {!["driver_not_installed", "not_configured", "disabled", "driver_failed_start", "failed_post_start", "ok"].includes(pnpStatus) && (
+          <>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={() => void openUrl(`https://support.microsoft.com/search/results?query=device+manager+error+code+${device.errorCode ?? "unknown"}`)}>
+              <Open20Regular /> Consultar documentación de Microsoft
+            </button>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={() => void openUrl(vendor.supportUrl)}>
+              <Open20Regular /> Consultar soporte del fabricante
+            </button>
+            <button disabled={actionBusy} className={styles.actionBtn} onClick={copyHardwareIds}>
+              <Copy20Regular /> Copiar identificadores
+            </button>
+          </>
+        )}
+        {actionMessage && <span role="status" aria-live="polite">{actionMessage}</span>}
       </div>
     </DetailDrawer>
   );

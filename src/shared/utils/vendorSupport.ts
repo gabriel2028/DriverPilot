@@ -7,9 +7,9 @@ import type { HardwareDevice } from "../types/hardware.types.ts";
 export interface OfficialVendorSupport {
   vendorName: string;
   isRecognized: boolean;
-  supportUrl: string;
+  supportUrl?: string;
   driverDownloadUrl?: string;
-  supportType: "official_portal" | "database_lookup" | "windows_inbox";
+  supportType: "official_portal" | "windows_inbox" | "unavailable";
   note: string;
   verificationRequirements: string[];
 }
@@ -165,18 +165,14 @@ export function getVendorSupport(device: HardwareDevice): OfficialVendorSupport 
     };
   }
 
-  // 8. Búsqueda en base de datos PCI-ID pública de solo lectura
-  const primaryHwId = device.hardwareIds[0] || "";
-  const query = encodeURIComponent(primaryHwId || device.manufacturer || device.name);
+  // Sin una fuente oficial identificada, no enviar al usuario a un catálogo genérico.
   return {
     vendorName: device.manufacturer || "Fabricante no determinado",
     isRecognized: false,
-    supportUrl: `https://devicehunt.com/search/type/pci/vendor/any/device/any?q=${query}`,
-    supportType: "database_lookup",
-    note: "Base de datos PCI-SIG pública de solo lectura. Permite consultar el Vendor ID y Device ID para identificar al fabricante oficial.",
+    supportType: "unavailable",
+    note: "No se identificó una fuente oficial compatible para este dispositivo.",
     verificationRequirements: [
-      "Consultar el Vendor ID en el registro PCI-SIG para conocer la empresa fabricante.",
-      "Posteriormente, acudir únicamente al sitio oficial del fabricante identificado.",
+      "Copiar Hardware IDs y Compatible IDs para consultar al fabricante del equipo.",
     ],
   };
 }
